@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TaskFlow</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f2f4f8; margin: 0; padding: 40px 16px; }
+    .card { max-width: 500px; margin: auto; background: white; padding: 24px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    h1 { margin-top: 0; color: #2b4c7e; }
+    form { display: flex; gap: 8px; margin-bottom: 16px; }
+    input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; }
+    button { padding: 10px 14px; border: none; border-radius: 6px; background: #2b4c7e; color: white; cursor: pointer; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; align-items: center; justify-content: space-between; padding: 10px; border-bottom: 1px solid #eee; }
+    li span { cursor: pointer; }
+    li.done span { text-decoration: line-through; color: #999; }
+    .delete { background: #c0392b; padding: 6px 10px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>TaskFlow</h1>
+    <form id="form">
+      <input id="title" placeholder="Nouvelle tache..." maxlength="200" required>
+      <button type="submit">Ajouter</button>
+    </form>
+    <ul id="list"></ul>
+  </div>
+
+  <script>
+    const list = document.getElementById("list");
+
+    async function loadTasks() {
+      const res = await fetch("/api/tasks");
+      const tasks = await res.json();
+      list.innerHTML = "";
+      tasks.forEach(task => {
+        const li = document.createElement("li");
+        if (task.done) li.classList.add("done");
+
+        const span = document.createElement("span");
+        span.textContent = task.title; // textContent (et pas innerHTML) : protege contre le XSS
+        span.onclick = async () => {
+          await fetch("/api/tasks/" + task.id, { method: "PATCH" });
+          loadTasks();
+        };
+
+        const del = document.createElement("button");
+        del.textContent = "Supprimer";
+        del.className = "delete";
+        del.onclick = async () => {
+          await fetch("/api/tasks/" + task.id, { method: "DELETE" });
+          loadTasks();
+        };
+
+        li.append(span, del);
+        list.appendChild(li);
+      });
+    }
+
+    document.getElementById("form").onsubmit = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("title");
+      await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: input.value })
+      });
+      input.value = "";
+      loadTasks();
+    };
+
+    loadTasks();
+  </script>
+</body>
+</html>
